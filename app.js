@@ -7,7 +7,7 @@
   try { state = JSON.parse(localStorage.getItem(KEY)); } catch (_) {}
   if (!state || state.version !== 1 || !Array.isArray(state.applications)) state = M.seed();
   state=M.migrate(state);
-  const ui = {org:'borchers',query:'',filter:'all',page:1,selected:new Set(),cart:{},category:'全部样品',warehouse:'all',draft:{member_name:'林晓',member_mobile:'13800000000',company:'澄川新材料（演示）',apply_user_name:'林晓',province:'上海市',city:'浦东新区',address:'示例路 100 号研发中心',staff_code:'BYG03',dealer_code:'DL001',project_source:'客户新项目',industry:'能源',fabric_color:'藏蓝'},importSource:3,importSession:null,pageSize:20,advanced:{},allocationGroup:1,logStock:'all',logStart:'',logEnd:'',importFilters:{},importPage:1,productCategory:''};
+  const ui = {org:'borchers',query:'',filter:'all',page:1,selected:new Set(),cart:{},category:'全部样品',warehouse:'all',draft:{member_name:'林晓',member_mobile:'13800000000',company:'澄川新材料（演示）',apply_user_name:'林晓',province:'上海市',city:'浦东新区',address:'示例路 100 号研发中心',staff_code:'BYG03',dealer_code:'DL001',project_source:'客户新项目',industry:'能源',fabric_color:'藏蓝'},importSource:3,importSession:null,pageSize:20,advanced:{},allocationGroup:1,logStock:'all',logStart:'',logEnd:'',importFilters:{},importPage:1,importPageSize:20,productCategory:''};
   const LOGIN_KEY=KEY+'-import-logins';
   let importLogins={};try{importLogins=JSON.parse(localStorage.getItem(LOGIN_KEY))||{};}catch(_){}
   function restoreImportLogin(){const login=importLogins[ui.importSource];ui.importSession=login&&login.expires>Date.now()?login:null;}
@@ -15,7 +15,7 @@
   let lastFocus, toastTimer, searchTimer, validationTimer;
   function scheduleImportValidation(){
     clearTimeout(validationTimer);if(!state.applications.some(a=>a.status===4))return;
-    validationTimer=setTimeout(()=>{const records=M.validatePendingImports(state);save();render();if(route()[1]==='import'&&records.length)toast('自动校验完成：'+records.filter(a=>a.status===1).length+' 条通过，'+records.filter(a=>a.status===5).length+' 条失败');},350);
+    validationTimer=setTimeout(()=>{const records=M.validatePendingImports(state);save();render();if((route()[1]==='import'||isImportPortal())&&records.length)toast('自动校验完成：'+records.filter(a=>a.status===1).length+' 条通过，'+records.filter(a=>a.status===5).length+' 条失败');},350);
   }
   const $ = sel => document.querySelector(sel);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -27,6 +27,7 @@
   const clientEntry = () => ui.org==='borchers'?'review':'catalog';
   const number = a => 'SA' + a.id;
   const route = () => {const path=location.hash.slice(2).split('?')[0];return (!path||path==='home'?'client/review':path).split('/');};
+  const isImportPortal=()=>['staffApply','franchiserApply'].includes(route()[0]);
   const APPROVAL_KEY=KEY+'-approval-views';
   const approvalDefaults=()=>({sales:{role:'R',staffId:1,ruleId:1,reviewId:1201,filter:'all',limit:10},reviewer:{role:'A',staffId:2,ruleId:1,reviewId:1203,filter:'all',limit:10}});
   let approval=approvalDefaults();
@@ -96,7 +97,7 @@
     const nav=[['products','样品管理'],['inventory','仓库管理'],...(ui.org==='borchers'?[['sources','项目来源管理']]:[]),['applications','样品申请中心'],['delivery','发货管理中心'],...(ui.org==='borchers'?[['reviewers','管理员设置'],['dealers','经销商设置']]:[['allocation','分配规则']])];
     const current=nav.find(n=>n[0]===key)?.[1]||'样品管理';
     const logo=`<svg class="portal-logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="#c6d0dc"/><g fill="none" stroke="#fff" stroke-width="1"><path d="M0 15A15 15 0 0 0 15 0M0 18A18 18 0 0 0 18 0M0 21A21 21 0 0 0 21 0M0 24A24 24 0 0 0 24 0M40 16A24 24 0 0 0 16 40M40 19A21 21 0 0 0 19 40M40 22A18 18 0 0 0 22 40M40 25A15 15 0 0 0 25 40M0 26A14 14 0 0 1 14 40M0 29A11 11 0 0 1 11 40M0 32A8 8 0 0 1 8 40"/></g></svg>`;
-    return `<div class="portal-shell"><aside class="portal-sidebar" aria-label="后台导航"><a class="portal-brand" href="#/home" aria-label="进入手机审批">${logo}</a><label class="portal-menu-search">${icon('search')}<input id="menu-search" type="search" placeholder="搜索菜单" aria-label="搜索菜单"></label><details class="portal-menu" open><summary>${icon('box')}<span>样品管理中心</span><span class="portal-new">NEW</span>${icon('chevron')}</summary><nav aria-label="样品管理中心">${nav.map(([id,label])=>`<a class="nav-item ${key===id?'active':''}" href="#/admin/${id}" aria-current="${key===id?'page':'false'}">${label}</a>`).join('')}</nav></details><p class="portal-nav-empty" hidden>暂无匹配菜单</p></aside>${button('','close-admin-menu','aria-label="关闭导航"','portal-nav-overlay')}<div class="portal-body"><header class="portal-top"><div class="portal-utilities">${button(icon('list'),'toggle-admin-menu','aria-label="展开后台导航"','portal-menu-toggle')}<span class="c-entry-banner"><a class="portal-utility" href="#/client/${clientEntry()}" ${ui.org==='borchers'?'data-action="enter-review"':''}>${icon('phone')}手机端演示</a></span></div><div class="portal-account"><label class="sr-only" for="org-select">业务线</label><select id="org-select" aria-label="业务线">${options(['borchers','westex'].map(value=>({value,label:value==='borchers'?'Borchers':'Westex'})),ui.org)}</select><span class="admin-avatar">管</span><span>演示管理员</span></div></header><nav class="portal-breadcrumb" aria-label="面包屑"><span>样品管理中心</span><i>/</i><span aria-current="page">${current}</span></nav><main id="main" class="admin-main portal-main" data-admin-page="${key}">${content}</main></div></div>`;
+    return `<div class="portal-shell"><aside class="portal-sidebar" aria-label="后台导航"><a class="portal-brand" href="#/home" aria-label="进入手机审批">${logo}</a><label class="portal-menu-search">${icon('search')}<input id="menu-search" type="search" placeholder="搜索菜单" aria-label="搜索菜单"></label><details class="portal-menu" open><summary>${icon('box')}<span>样品管理中心</span><span class="portal-new">NEW</span>${icon('chevron')}</summary><nav aria-label="样品管理中心">${nav.map(([id,label])=>`<a class="nav-item ${key===id?'active':''}" href="#/admin/${id}" aria-current="${key===id?'page':'false'}">${label}</a>`).join('')}</nav></details><p class="portal-nav-empty" hidden>暂无匹配菜单</p></aside>${button('','close-admin-menu','aria-label="关闭导航"','portal-nav-overlay')}<div class="portal-body"><header class="portal-top"><div class="portal-utilities">${button(icon('list'),'toggle-admin-menu','aria-label="展开后台导航"','portal-menu-toggle')}<span class="c-entry-banner"><a class="portal-utility" href="#/client/${clientEntry()}" ${ui.org==='borchers'?'data-action="enter-review"':''}>${icon('phone')}手机端演示</a></span>${ui.org==='borchers'?'<a class="portal-utility" href="#/staffApply">销售样品申请</a><a class="portal-utility" href="#/franchiserApply">经销商样品申请</a>':''}</div><div class="portal-account"><label class="sr-only" for="org-select">业务线</label><select id="org-select" aria-label="业务线">${options(['borchers','westex'].map(value=>({value,label:value==='borchers'?'Borchers':'Westex'})),ui.org)}</select><span class="admin-avatar">管</span><span>演示管理员</span></div></header><nav class="portal-breadcrumb" aria-label="面包屑"><span>样品管理中心</span><i>/</i><span aria-current="page">${current}</span></nav><main id="main" class="admin-main portal-main" data-admin-page="${key}">${content}</main></div></div>`;
   }
   const pageTitle=(title,subtitle,actions='')=>`<div class="page-heading"><div><h1>${title}</h1><p>${subtitle}</p></div><div class="heading-actions">${actions}</div></div>`;
   const empty=(title='暂无符合条件的记录',desc='调整筛选条件后再试。')=>`<div class="empty-state">${icon('file')}<h3>${title}</h3><p>${desc}</p></div>`;
@@ -280,11 +281,48 @@
     const choices=[...identities.values()].map(w=>({value:sales?w.staffId:w.role+':'+w.staffId,label:(sales?'':roleName(w.role)+' · ')+person(w.staffId).name+' · '+person(w.staffId).code}));
     return `<label class="sales-identity">${sales?'销售':'审核人'}<select id="${sales?'sales-staff':'reviewer-identity'}" aria-label="${sales?'销售':'审核人'}审批身份">${options(choices,sales?v.staffId:v.role+':'+v.staffId,'请选择身份')}</select></label><p class="approval-scope">${sales?'仅显示当前销售收到的初审通知。':'仅显示当前审核人及所选角色收到的审核通知。'}</p>${reviewRecords()}`;
   }
+  function importLoginForm(){
+    const sales=ui.importSource===3;
+    return `<form id="import-login"><p class="import-login-hint">演示账号：${sales?'BYG03 / 13900000001':'DL001 / 13800000001'}</p><div class="form-grid single">${field(sales?'员工代码':'经销商代码','code',sales?'BYG03':'DL001','required maxlength="30"')}${field('手机号','mobile',sales?'13900000001':'13800000001','required placeholder="请输入代码绑定的手机号"','tel')}${field('验证码','sms','','required maxlength="6"')}${button('获取演示验证码','demo-sms')}<p id="sms-hint" role="status"></p></div><p class="form-error" role="alert"></p><button class="button primary" type="submit">登录</button></form>`;
+  }
+  function importRecord(id){
+    restoreImportLogin();const a=M.get(state.applications,id),who=ui.importSession;
+    if(!who)throw new Error('请先登录对应的申请身份');
+    if(!a||a.org!==ui.org||a.source!==who.source||a.importIdentity!==who.code)throw new Error('当前身份不能查看此申请');
+    return a;
+  }
+  function importPortalPage(){
+    restoreImportLogin();const who=ui.importSession,f=ui.importFilters,title=(ui.importSource===3?'销售':'经销商')+'样品申请导入页面';
+    const records=who?data(state.applications).filter(a=>a.source===who.source&&a.importIdentity===who.code&&['member_name','company','apply_user_name'].every(k=>!f[k]||String(a[k]||'').includes(f[k]))&&(!f.checkStatus||String(a.checkStatus??(a.status===5?2:1))===f.checkStatus)).sort((a,b)=>b.id-a.id):[];
+    const pages=Math.max(1,Math.ceil(records.length/ui.importPageSize));ui.importPage=Math.min(ui.importPage,pages);
+    const input=(name,label)=>`<label class="search-field">${icon('search')}<input id="import-filter-${name}" data-import-filter="${name}" type="search" placeholder="请输入${label}" aria-label="${label}" value="${esc(f[name]||'')}"></label>`;
+    const cell=(a,key,value)=>`<td ${key==='remark'?'class="remark-cell"':''}>${esc(value??'')}${a.fieldErrors?.[key]?`<span class="import-cell-error" role="img" tabindex="0" aria-label="${esc(a.fieldErrors[key])}" title="${esc(a.fieldErrors[key])}">${icon('info')}</span>`:''}</td>`;
+    const headers=['导入时间','员工代码','经销商代码','样品申请人姓名','项目来源','客户姓名','公司名称','样品类别','样品名称','申请数量','备注','省份','市/区','地址','手机号',`<span class="spark-label import-spark-header">Spark No.${sparkHint('import-table-spark-hint')}</span>`,'申请状态','操作'];
+    const rows=records.slice((ui.importPage-1)*ui.importPageSize,ui.importPage*ui.importPageSize).map(a=>`<tr data-import-id="${a.id}"><td>${fullDate(a.created)}</td>${[['staff_code',a.staff_code],['dealer_code',a.dealer_code],['apply_user_name',a.apply_user_name],['project_source',a.project_source],['member_name',a.member_name],['company',a.company],['category',a.category||product(a.sampleId).category],['sampleName',a.sampleName||product(a.sampleId).name],['qty',a.qty],['remark',a.remark||'—'],['province',a.province],['city',a.city],['address',a.address],['member_mobile',a.member_mobile],['spark',a.spark]].map(([key,value])=>cell(a,key,value)).join('')}<td>${esc(({1:'待审核',5:'校验结果错误'})[a.status]||M.STATUS[a.status])}</td><td>${button('修改','fix-import',`data-id="${a.id}" ${[1,5].includes(a.status)?'':'disabled'}`,'text-button')}</td></tr>`);
+    const body=`<main id="main" class="import-portal" data-import-source="${ui.importSource}"><header class="import-page-heading"><h1>${title}</h1><nav class="import-page-links" aria-label="申请页导航"><a href="#/admin/products">返回管理后台</a>${who?`<span>${esc(who.code)}</span>${button('退出','import-logout','','text-button')}`:''}</nav></header><section class="panel portal-data-panel"><div class="portal-tools import-tools">${dropdown('导入',button('下载模板','download-template')+button('导入','choose-import'))}<input id="import-file" type="file" accept=".xlsx,.xls" hidden>${input('member_name','客户姓名')}${input('company','公司名称')}${input('apply_user_name','样品申请人姓名')}<select id="import-check-status" aria-label="申请导入状态">${options([{value:'',label:'全部'},{value:'1',label:'导入成功'},{value:'2',label:'导入失败'}],f.checkStatus||'')}</select></div>${table(headers,rows)}<div class="pagination"><span>共 ${records.length} 条记录 · 每页 <select id="import-page-size" aria-label="每页条数">${options([10,20,50].map(v=>({value:v,label:v})),ui.importPageSize)}</select> 条记录</span><div>${button('上一页','import-page',`data-value="${ui.importPage-1}" ${ui.importPage<=1?'disabled':''}`)}<span>${ui.importPage} / ${pages}</span>${button('下一页','import-page',`data-value="${ui.importPage+1}" ${ui.importPage>=pages?'disabled':''}`)}</div></div></section></main>`;
+    return body+(who?'':`<div class="modal-overlay import-login-overlay"><section class="modal import-login-modal" role="dialog" aria-modal="true" aria-labelledby="import-login-title" tabindex="-1"><header><h2 id="import-login-title">${ui.importSource===3?'销售':'经销商'}登录</h2></header><div class="modal-content">${importLoginForm()}</div></section></div>`);
+  }
+  function showImportEdit(id){
+    const a=importRecord(id);if(![1,5].includes(a.status))throw new Error('仅待审核及校验失败记录可修改');
+    const body=`<div class="form-grid single import-edit-fields">${selectField('员工代码','staff_code',state.staff.map(p=>({value:p.code,label:p.name+' · '+p.code})),a.staff_code,'请选择员工')}${selectField('经销商代码','dealer_code',data(state.dealers).map(d=>({value:d.code,label:d.name+' · '+d.code})),a.dealer_code,'请选择经销商')}${field('样品申请人姓名','apply_user_name',a.apply_user_name)}${selectField('项目来源','project_source',data(state.sources).filter(s=>s.enabled).map(s=>s.name),a.project_source,'请选择')}${field('客户姓名','member_name',a.member_name,'required')}<div class="import-company-field">${field('公司名称','company',a.company,'required list="import-companies"')}<datalist id="import-companies">${state.companies.map(name=>`<option value="${esc(name)}"></option>`).join('')}</datalist>${button('维护公司信息','register-import-company','','text-button')}</div>${sampleFields({...a,category:a.category||product(a.sampleId).category})}${field('申请数量','qty',a.qty||1,'required min="0.01" step="any"','number')}${remarkField('remark',a.remark)}${regionFields(a)}${field('手机号','member_mobile',a.member_mobile,'required pattern="1[0-9]{10}" maxlength="11"','tel')}${sparkField('spark',a.spark)}</div>`;
+    modalForm('修改申请信息','fix-import-form',body,`data-id="${id}"`,'保存并重新校验');
+    Object.entries(a.fieldErrors||{}).forEach(([key,message])=>{const input=$('#fix-import-form').elements[{sampleName:'sampleId',category:'sampleCategory'}[key]||key];if(input?.matches('[data-spark]')){validateSparkInput(input);return;}if(input){input.setAttribute('aria-invalid','true');const error=document.createElement('small');error.className='field-error';error.textContent=message;input.parentElement.append(error);}});
+  }
+  function downloadImportTemplate(){
+    const headers=M.IMPORT_HEADERS.map(h=>h==='sparkNo'?'Spark No.':h),book=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet([headers]);
+    sheet['!cols']=headers.map(h=>({wch:h==='备注'||h==='地址'?36:20}));
+    sheet.J1.c=[{a:'填写说明',t:'选填，最多 500 字。备注会随每条样品申请保存。'}];
+    sheet.O1.c=[{a:'填写说明',t:'选填；仅支持大写 OP- 开头，后接 9 位数字。例如 OP-123456789。请勿输入前后空格。'}];
+    XLSX.utils.book_append_sheet(book,sheet,'样品申请导入模板');
+    const notes=XLSX.utils.aoa_to_sheet([['填写项','说明'],['备注','选填，位于申请数量后，最多 500 字。'],['Spark No.','选填；仅支持大写 OP- 开头，后接 9 位数字。例如 OP-123456789。请勿输入前后空格。'],['申请数量','填写大于 0 的数量。'],['项目来源',data(state.sources).filter(s=>s.enabled).map(s=>s.name).join('、')],['模板使用','在第一个工作表填写数据，保留表头；每行一条样品申请。说明表不参与导入。'],['身份与企业','填写有效员工、经销商代码及已登记企业；登录身份决定记录所属的申请列表。']]);
+    notes['!cols']=[{wch:18},{wch:95}];XLSX.utils.book_append_sheet(book,notes,'填写说明');
+    XLSX.writeFile(book,(ui.importSource===3?'销售':'经销商')+'样品申请导入模板.xlsx');
+  }
   function importPage() {
     if(ui.org!=='borchers')return empty('请切换到 Borchers 演示批量导入');
     restoreImportLogin();const identity=ui.importSession;
     const tabs=`<div class="record-tabs"><button class="${ui.importSource===3?'active':''}" data-action="import-source" data-value="3">销售申请</button><button class="${ui.importSource===2?'active':''}" data-action="import-source" data-value="2">经销商申请</button></div>`;
-    if(!identity)return pageTitle('批量申请','使用身份代码、绑定手机号与演示验证码进入。')+tabs+`<section class="panel form-panel"><h2>${ui.importSource===3?'销售':'经销商'}登录</h2><p class="muted">本地演示，不发送短信。${ui.importSource===3?'销售：BYG03 / 13900000001':'经销商：DL001 / 13800000001'}。</p><form id="import-login"><div class="form-grid single">${field('身份代码','code',ui.importSource===3?'BYG03':'DL001','required')}${field('绑定手机号','mobile',ui.importSource===3?'13900000001':'13800000001','required','tel')}${field('演示验证码','sms','','required')}${button('获取演示验证码','demo-sms')}<p id="sms-hint" role="status"></p></div><p class="form-error" role="alert"></p><button class="button primary" type="submit">登录</button></form></section>`;
+    if(!identity)return pageTitle('批量申请','使用身份代码、绑定手机号与演示验证码进入。')+tabs+`<section class="panel form-panel"><h2>${ui.importSource===3?'销售':'经销商'}登录</h2>${importLoginForm()}</section>`;
     const f=ui.importFilters,all=data(state.applications).filter(a=>a.source===identity.source&&a.importIdentity===identity.code),pending=all.filter(a=>a.status===4).length;
     const records=all.filter(a=>['member_name','company','apply_user_name'].every(k=>!f[k]||String(a[k]||'').includes(f[k]))&&(!f.checkStatus||String(a.checkStatus??(a.status===5?2:1))===f.checkStatus)).sort((a,b)=>b.id-a.id);
     const pages=Math.max(1,Math.ceil(records.length/15));ui.importPage=Math.min(ui.importPage,pages);
@@ -294,18 +332,22 @@
     const active=document.activeElement;const focusId=active?.id;const pos=active?.selectionStart;
     syncApprovalRoute();
     const [side,key,id]=route();
+    const importPortal=isImportPortal();
+    if(importPortal){const source=side==='staffApply'?3:2;if(ui.importSource!==source){ui.importSource=source;ui.importFilters={};ui.importPage=1;ui.importPageSize=20;ui.sms=null;}ui.org='borchers';restoreImportLogin();}
     const audit=side==='client'&&['review','sales-review','reviewer-list'].includes(key);
     const scroll=$('#app').scrollTop;
 
-    document.body.classList.toggle('admin-view',side==='admin');
+    document.body.classList.toggle('admin-view',side==='admin'||importPortal);
+    document.body.classList.toggle('import-view',importPortal);
     document.body.classList.toggle('client-view',side==='client');
     document.body.classList.toggle('audit-view',audit);
-    $('#experience-nav').hidden=side==='admin';$('#experience-nav').innerHTML='<a class="active" href="#/client/review" data-action="enter-review">手机端</a><a href="#/admin/products">管理后台</a>';
+    $('#experience-nav').hidden=side==='admin'||importPortal;$('#experience-nav').innerHTML='<a class="active" href="#/client/review" data-action="enter-review">手机端</a><a href="#/admin/products">管理后台</a>';
     const adminPages={applications:applicationList,delivery:deliveryPage,products:productsPage,inventory:inventoryPage,reviewers:reviewersPage,dealers:dealersPage,sources:sourcesPage,allocation:allocationPage};
     const clientPages={catalog:catalogPage,apply:applyPage,applications:clientApplications,review:()=>reviewPage(id),'sales-review':()=>id?reviewPage(id):approvalListPage(),'reviewer-list':approvalListPage,import:importPage};
-    document.title=audit?'样品申请':(side==='admin'?'管理后台':'C 端')+' · '+(ui.org==='borchers'?'Borchers':'Westex')+' 样品服务';
-    $('#app').innerHTML=side==='admin'?adminShell((adminPages[key]||applicationList)(),key):clientShell((clientPages[key]||catalogPage)(),key);
+    document.title=importPortal?(ui.importSource===3?'销售':'经销商')+'样品申请':audit?'样品申请':(side==='admin'?'管理后台':'C 端')+' · '+(ui.org==='borchers'?'Borchers':'Westex')+' 样品服务';
+    $('#app').innerHTML=importPortal?importPortalPage():side==='admin'?adminShell((adminPages[key]||applicationList)(),key):clientShell((clientPages[key]||catalogPage)(),key);
     $('#app').scrollTop=scroll;
+    if(importPortal&&!ui.importSession&&!focusId)$('#import-login [name="code"]').focus();
     if(focusId){const el=document.getElementById(focusId);if(el){el.focus();try{el.setSelectionRange(pos,pos);}catch(_){}}}
   }
   function openModal(title,body,footer='',wide=false) {
@@ -478,12 +520,9 @@
       if(a==='import-page'){ui.importPage=Number(value);return render();}
       if(a==='import-clear-filters'){ui.importFilters={};ui.importPage=1;return render();}
       if(a==='choose-import')return $('#import-file').click();
-      if(a==='download-template')return excelDownload('样品申请模板.xlsx',[[...M.CSV_HEADERS,'备注'],['BYG03','DL001','林晓','客户新项目','林晓','澄川新材料（演示）','润湿分散剂','Dispersant 01','2','上海市','浦东新区','示例路 100 号研发中心','13800000000','OP-123456789','请随样品提供产品说明书。']]);
-      if(a==='fix-import') {
-        const record=M.get(state.applications,id);
-        modalForm('修正导入数据','fix-import-form',customerFields(record)+sampleFields({...record,category:product(record.sampleId).category})+field('申请数量','qty',record.qty||1,'required min="0.01" step="any"','number')+remarkField('remark',record.remark)+sparkField('spark',record.spark),`data-id="${id}"`,'保存并重新校验');
-        Object.entries(record.fieldErrors||{}).forEach(([key,message])=>{const input=$('#fix-import-form').elements[{sampleName:'sampleId',category:'sampleCategory'}[key]||key];if(input?.matches('[data-spark]')){validateSparkInput(input);return;}if(input){input.setAttribute('aria-invalid','true');const error=document.createElement('small');error.className='field-error';error.textContent=message;input.parentElement.append(error);}});return;
-      }
+      if(a==='download-template')return downloadImportTemplate();
+      if(a==='register-import-company'){importRecord($('#fix-import-form').dataset.id);const name=$('#fix-import-form').elements.company.value.trim();if(!name)throw new Error('请先填写公司名称');if(!state.companies.includes(name))state.companies.push(name);save();return toast('演示企业已登记，请保存申请信息');}
+      if(a==='fix-import')return showImportEdit(id);
     } catch(error){if(a==='review-confirm')target.disabled=false;toast(error.message,true);}
   });
   document.addEventListener('submit',e=>{
@@ -502,7 +541,7 @@
       if(form.id==='edit-application-form'){M.editApplication(state,id,values,form.dataset.admin==='true'?'admin':actor());save();closeModal();render();return toast('信息已保存，请继续完成审核');}
       if(form.id==='category-form'){const name=values.name.trim();if(data(state.categories).some(c=>c.name===name))throw new Error('类别名称已存在');state.categories.push({id:M.nextId(state),org:ui.org,name});save();closeModal();render();return toast('类别已添加');}
       if(form.id==='warehouse-form'){for(const w of data(state.warehouses))w.name=values['warehouse_'+w.id].trim();save();closeModal();render();return toast('仓库名称已更新');}
-      if(form.id==='fix-import-form'){M.editImport(state,id,values,ui.importSession);save();closeModal();render();scheduleImportValidation();return toast('已保存，正在自动校验');}
+      if(form.id==='fix-import-form'){restoreImportLogin();M.editImport(state,id,values,ui.importSession);save();closeModal();render();scheduleImportValidation();return toast('已保存，正在自动校验');}
       if(form.id==='delivery-address-form'){M.editDeliveryAddress(state,id,values);save();closeModal();render();return toast('发货地址已更新');}
       if(form.id==='import-filter-form'){ui.importFilters=values;ui.importPage=1;return render();}
       if(form.id==='filter-form'){if(values.start&&values.end&&values.start>values.end)throw new Error('结束日期不能早于开始日期');ui.advanced={...ui.advanced,...values};const data=new FormData(form);for(const k of ['staff_code','dealer_code','category','sampleId','province'])ui.advanced[k]=data.getAll(k);ui.page=1;ui.selected.clear();closeModal();return render();}
@@ -510,12 +549,13 @@
       if(form.id==='import-login'){
         const identity=M.importIdentity(state,ui.importSource,values.code.trim(),values.mobile.trim());
         if(!ui.sms||ui.sms.source!==identity.source||ui.sms.code!==identity.code||ui.sms.mobile!==identity.mobile||values.sms!=='123456')throw new Error('请获取并填写正确的演示验证码');
-        ui.importSession={...identity,expires:Date.now()+10*60*60*1000};importLogins[ui.importSource]=ui.importSession;localStorage.setItem(LOGIN_KEY,JSON.stringify(importLogins));ui.sms=null;render();return toast('已登录演示身份');
+        ui.importSession={...identity,expires:Date.now()+10*60*60*1000};importLogins[ui.importSource]=ui.importSession;localStorage.setItem(LOGIN_KEY,JSON.stringify(importLogins));ui.sms=null;ui.importFilters={};ui.importPage=1;render();return toast('已登录演示身份');
       }
 
     }catch(error){const err=form.querySelector('.form-error');if(err)err.textContent=error.message;else toast(error.message,true);}
   });
   document.addEventListener('input',e=>{
+    if(e.target.dataset.importFilter){ui.importFilters[e.target.dataset.importFilter]=e.target.value;ui.importPage=1;clearTimeout(searchTimer);searchTimer=setTimeout(render,180);return;}
     if(e.target.matches('[data-filter-options]')){const query=e.target.value.trim();e.target.parentElement.querySelectorAll('label').forEach(label=>label.hidden=!label.textContent.includes(query));return;}
     if(e.target.dataset.basicFilter){ui.advanced[e.target.dataset.basicFilter]=e.target.value;ui.page=1;ui.selected.clear();clearTimeout(searchTimer);searchTimer=setTimeout(render,150);return;}
     if(e.target.id==='menu-search'){const links=[...document.querySelectorAll('.portal-menu .nav-item')];links.forEach(link=>link.hidden=!link.textContent.includes(e.target.value.trim()));$('.portal-menu').open=true;$('.portal-nav-empty').hidden=links.some(link=>!link.hidden);return;}
@@ -526,6 +566,8 @@
   });
   document.addEventListener('invalid',e=>{if(e.target.matches('[data-spark]'))validateSparkInput(e.target);},true);
   document.addEventListener('change',async e=>{
+    if(e.target.id==='import-check-status'){ui.importFilters.checkStatus=e.target.value;ui.importPage=1;return render();}
+    if(e.target.id==='import-page-size'){ui.importPageSize=Number(e.target.value);ui.importPage=1;return render();}
     if(e.target.closest('.multi-filter')&&e.target.type==='checkbox'){const menu=e.target.closest('.multi-filter'),count=menu.querySelectorAll('input:checked').length;menu.querySelector('summary').textContent=count?'已选 '+count+' 项':'请选择';return;}
     if(e.target.id==='record-status'){ui.filter=e.target.value;ui.page=1;ui.selected.clear();return render();}
     if(['sales-staff','reviewer-identity'].includes(e.target.id)){const v=reviewView(),[role,staffId]=e.target.id==='sales-staff'?['R',e.target.value]:e.target.value.split(':');v.role=role||'';v.staffId=Number(staffId)||0;v.ruleId=0;v.reviewId=0;v.limit=10;saveApproval();history.replaceState(null,'','#/'+listLink());$('#app').scrollTop=0;return render();}
@@ -542,7 +584,7 @@
     if(e.target.dataset.select){const id=Number(e.target.dataset.select);if(e.target.checked)ui.selected.add(id);else ui.selected.delete(id);render();}
     if(e.target.closest('#application-form'))ui.draft[e.target.name]=e.target.value;
     if(e.target.id==='import-file'&&e.target.files[0]){
-      try{if(!/\.xlsx?$/i.test(e.target.files[0].name))throw new Error('Borchers 申请导入仅支持 xlsx、xls');const rows=await fileRows(e.target.files[0]);const results=M.importRows(state,ui.org,rows,ui.importSource,ui.importSession);save();render();scheduleImportValidation();toast(`已导入 ${results.length} 条，正在自动校验`);}catch(error){toast(error.message,true);e.target.value='';}
+      try{restoreImportLogin();if(!ui.importSession)throw new Error('请先登录对应的申请身份');if(!/\.xlsx?$/i.test(e.target.files[0].name))throw new Error('Borchers 申请导入仅支持 xlsx、xls');const source=ui.importSource,identity={...ui.importSession},org=ui.org,rows=await fileRows(e.target.files[0]);restoreImportLogin();if(ui.importSource!==source||ui.org!==org||!ui.importSession||ui.importSession.code!==identity.code)throw new Error('申请身份已切换，请在当前页面重新导入');const results=M.importRows(state,org,rows,source,identity);ui.importPage=1;ui.importFilters={};save();render();scheduleImportValidation();toast(`已导入 ${results.length} 条，正在自动校验`);}catch(error){toast(error.message,true);e.target.value='';}
     }
   });
   document.addEventListener('keydown',e=>{

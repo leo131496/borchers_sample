@@ -7,6 +7,8 @@
 - [销售审批单](https://leo131496.github.io/borchers_sample/#/client/sales-review?role=R&staff_id=1)
 - [审核人审批单](https://leo131496.github.io/borchers_sample/#/client/reviewer-list?role=A&staff_id=2)
 - [管理后台](https://leo131496.github.io/borchers_sample/#/admin/products)
+- [销售样品申请](https://leo131496.github.io/borchers_sample/#/staffApply)
+- [经销商样品申请](https://leo131496.github.io/borchers_sample/#/franchiserApply)
 
 ## 演示内容
 
@@ -14,7 +16,15 @@
 
 有 Spark No. 的申请按 R → A 流转；无编号的申请按 R → B → A 流转。Spark No. 选填，填写时须为大写 `OP-` 后接 9 位数字。
 
-当前发布为已核对的 revision 10。申请备注、角色独立列表、编号格式校验及手机演示布局为已确认的演示定制。
+当前发布为已核对的 revision 11。后台顶部提供“手机端演示”“销售样品申请”“经销商样品申请”三个入口。申请备注、角色独立列表、编号格式校验及手机演示布局为已确认的演示定制。
+
+## 销售与经销商申请
+
+两个入口分别显示独立的申请导入页面。登录框已填写演示身份：销售为 `BYG03 / 13900000001`，经销商为 `DL001 / 13800000001`。点击“获取演示验证码”，填写 `123456` 后登录。
+
+在“导入”菜单下载对应模板，在第一个工作表填写后上传 Excel。新模板共 15 列，“备注”紧跟“申请数量”，另附“填写说明”工作表；同时兼容原 14 列模板及备注位于末尾的旧 15 列模板。
+
+申请列表和修改表单均已增加备注。Spark No. 字段旁使用蓝色图标提示格式；错误编号会标记为校验失败，修正保存后重新校验。销售与经销商按申请来源及登录代码分别查看记录。
 
 ## 数据说明
 

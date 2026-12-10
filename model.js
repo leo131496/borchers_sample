@@ -282,7 +282,8 @@
     return rows;
   }
   const CSV_HEADERS = ['员工代码','经销商代码','样品申请人名称','项目来源','客户姓名','公司名称','样品分类','样品名称','申请数量','省份','市区','地址','手机号','sparkNo'];
-  const HEADER_ALIASES={'样品申请人姓名':'样品申请人名称','样品类别':'样品分类','市/区':'市区','详细地址':'地址','Spark No.':'sparkNo'};
+  const IMPORT_HEADERS = [...CSV_HEADERS.slice(0,9),'备注',...CSV_HEADERS.slice(9)];
+  const HEADER_ALIASES={'样品申请人姓名':'样品申请人名称','样品类别':'样品分类','市/区':'市区','详细地址':'地址','Spark No.':'sparkNo','Spark No':'sparkNo','SparkNO':'sparkNo'};
   function importIdentity(state,source,code,mobile) {
     source=Number(source);check([2,3].includes(source),'请选择销售或经销商身份');
     const account=(source===3?state.staff:state.dealers).find(s=>s.code===code&&(source===3||s.org==='borchers'));
@@ -307,12 +308,15 @@
   }
   function importRows(state,org,rows,source,identity) {
     check(org==='borchers','批量导入用于 Borchers');check(rows.length>1,'文件没有申请数据');
-    check(CSV_HEADERS.every((h,i)=>{const v=String(rows[0][i]||'').trim();return (HEADER_ALIASES[v]||v)===h;}),'表头不匹配，请使用下载的模板');
+    const headers=rows[0].map(v=>{const h=String(v||'').trim();return HEADER_ALIASES[h]||h;});
+    while(headers.length&&!headers[headers.length-1])headers.pop();
+    const remarkIndex=headers.indexOf('备注'),baseHeaders=headers.filter(h=>h!=='备注');
+    check((headers.length===14&&remarkIndex===-1||headers.length===15&&[9,14].includes(remarkIndex))&&CSV_HEADERS.every((h,i)=>baseHeaders[i]===h),'表头不匹配，请使用下载的模板');
     check(rows.length<=201,'单次演示最多导入 200 条');check(identity&&identity.source===Number(source),'请先登录对应导入身份');
     importIdentity(state,source,identity.code,identity.mobile);
     return rows.slice(1).filter(row=>row.some(v=>String(v).trim())).map(row=>{
-      const [staff_code,dealer_code,apply_user_name,project_source,member_name,company,category,sampleName,qty,province,city,address,member_mobile,spark]=Array.from({length:14},(_,i)=>i===13?String(row[i]??''):String(row[i]??'').trim());
-      const remark=String(rows[0][14]||'').trim()==='备注'?String(row[14]??'').trim():'';
+      const [staff_code,dealer_code,apply_user_name,project_source,member_name,company,category,sampleName,qty,province,city,address,member_mobile,spark]=CSV_HEADERS.map(h=>h==='sparkNo'?String(row[headers.indexOf(h)]??''):String(row[headers.indexOf(h)]??'').trim());
+      const remark=remarkIndex===-1?'':String(row[remarkIndex]??'').trim();
       const a={id:nextId(state),org,source:Number(source),owner:'import:'+source+':'+identity.code,importIdentity:identity.code,staff_code,dealer_code,apply_user_name,project_source,member_name,company,category,sampleName,qty:Number(qty)||0,remark,province,city,address,member_mobile,spark,sampleId:0,status:4,checkStatus:-1,ruleId:0,path:'',created:stamp(),events:[],errors:[],fieldErrors:{}};
       event(a,'导入待校验',identity.code);state.applications.unshift(a);return a;
     });
@@ -425,7 +429,7 @@
     (s.notifications||[]).forEach(n=>{n.created=get(s.applications,n.applyId).created;});
     return migrate(s);
   }
-  const api={SPARK_ERROR,validSpark,validateSpark,previousReviewer,validatePendingImports,ENTITY_HEADERS,importEntities,setAllocationField,REGIONS,NOTICE_STATUS,migrate,notificationList,roleNotifications,reviewNotice,validateRegion,shipMany,editDeliveryAddress,stockValues,importIdentity,validateImports,editImport,importErrors,STATUS,SOURCES,CSV_HEADERS,seed,copy,get,staff,hasSpark,rulesFor,stage,reviewers,eligible,deliveryFor,westexRecipient,createApplications,review,adminReview,editApplication,ship,restock,parseCSV,importRows,nextId};
+  const api={SPARK_ERROR,validSpark,validateSpark,previousReviewer,validatePendingImports,ENTITY_HEADERS,importEntities,setAllocationField,REGIONS,NOTICE_STATUS,migrate,notificationList,roleNotifications,reviewNotice,validateRegion,shipMany,editDeliveryAddress,stockValues,importIdentity,validateImports,editImport,importErrors,STATUS,SOURCES,CSV_HEADERS,IMPORT_HEADERS,seed,copy,get,staff,hasSpark,rulesFor,stage,reviewers,eligible,deliveryFor,westexRecipient,createApplications,review,adminReview,editApplication,ship,restock,parseCSV,importRows,nextId};
   if(typeof module !== 'undefined' && module.exports) module.exports=api;
   else root.SampleDemo=api;
 })(typeof window === 'undefined' ? globalThis : window);
