@@ -86,7 +86,7 @@
     const valid=M.validSpark(input.value);input.setCustomValidity(valid?'':M.SPARK_ERROR);input.setAttribute('aria-invalid',String(!valid));input.parentElement.querySelector('[data-spark-error]').hidden=valid;return valid;
   }
   const selectField=(label,name,items,value='',placeholder)=>`<label class="field"><span>${label}</span><select name="${name}">${options(items,value,placeholder)}</select></label>`;
-  const brand=()=>`<a class="brand" href="#/${route()[0] === 'admin'?'admin/applications':'client/catalog'}"><span class="brand-mark">b</span><span><strong>${ui.org==='borchers'?'borchers':'Westex'}</strong><small>${route()[0] === 'admin'?'样品管理工作台':'样品服务'}</small></span></a>`;
+  const brand=()=>`<a class="brand" href="#/${route()[0] === 'admin'?'admin/applications':'client/catalog'}"><span class="brand-mark">b</span><span><strong>${ui.org==='borchers'?'borchers':'Westex'}</strong><small>${route()[0] === 'admin'?'样品管理工作台':'样品申请'}</small></span></a>`;
   function bottle(p,large=false) {
     if(p.org==='westex') return `<div class="fabric ${p.tone}"><i></i><i></i><span>${esc(p.name)}</span></div>`;
     return `<div class="bottle ${p.tone} ${large?'large':''}" aria-hidden="true"><div class="cap"></div><div class="bottle-neck"></div><div class="bottle-body"><div class="bottle-label"><b>borchers</b><span>${esc(p.name)}</span><small>Sample · 100 g</small><i></i></div><div class="liquid"></div></div></div>`;
@@ -230,7 +230,7 @@
       return `<main id="main" class="audit-page" data-approval-area="${sales?'sales':'reviewer'}"><header class="phone-page-header"><h1 class="audit-title">${sales?(detail?'销售审批详情':'销售审批单'):(detail?'审核人审批详情':'审核人审批单')}</h1><a href="#/${listLink(sales?'reviewer':'sales')}">${sales?'审核人审批单':'销售审批单'}</a></header>${content}</main>`;
     }
     const nav=[['catalog','样品目录'],['applications','申请记录'],...(ui.org==='borchers'?[['review','手机审核'],['import','批量申请']]:[])];
-    return `${toolbar()}<div class="client-shell"><header class="client-header">${brand()}<nav aria-label="C 端导航">${nav.map(([id,label])=>`<a class="${key===id?'active':''}" href="#/client/${id}">${label}</a>`).join('')}</nav><span class="client-user">${avatar(1,true)}林晓</span></header><main id="main" class="client-main ${key==='review'?'review-main':''}">${content}</main><footer class="client-footer"><div><strong>${ui.org==='borchers'?'borchers':'Westex'}</strong><span>样品服务</span></div><p>演示目录，非实际产品规格或技术承诺</p></footer><nav class="mobile-nav" aria-label="手机导航">${nav.map(([id,label],i)=>`<a class="${key===id?'active':''}" href="#/client/${id}">${icon(['flask','file','check','upload'][i])}<span>${label}</span></a>`).join('')}</nav></div>`;
+    return `${toolbar()}<div class="client-shell"><header class="client-header">${brand()}<nav aria-label="C 端导航">${nav.map(([id,label])=>`<a class="${key===id?'active':''}" href="#/client/${id}">${label}</a>`).join('')}</nav><span class="client-user">${avatar(1,true)}林晓</span></header><main id="main" class="client-main ${key==='review'?'review-main':''}">${content}</main><footer class="client-footer"><div><strong>${ui.org==='borchers'?'borchers':'Westex'}</strong><span>样品申请</span></div><p>演示目录，非实际产品规格或技术承诺</p></footer><nav class="mobile-nav" aria-label="手机导航">${nav.map(([id,label],i)=>`<a class="${key===id?'active':''}" href="#/client/${id}">${icon(['flask','file','check','upload'][i])}<span>${label}</span></a>`).join('')}</nav></div>`;
   }
   function catalogPage() {
     const products=data(state.products),categories=['全部样品',...new Set(products.map(p=>p.category))];
@@ -344,7 +344,7 @@
     $('#experience-nav').hidden=side==='admin'||importPortal;$('#experience-nav').innerHTML='<a class="active" href="#/client/review" data-action="enter-review">手机端</a><a href="#/admin/products">管理后台</a>';
     const adminPages={applications:applicationList,delivery:deliveryPage,products:productsPage,inventory:inventoryPage,reviewers:reviewersPage,dealers:dealersPage,sources:sourcesPage,allocation:allocationPage};
     const clientPages={catalog:catalogPage,apply:applyPage,applications:clientApplications,review:()=>reviewPage(id),'sales-review':()=>id?reviewPage(id):approvalListPage(),'reviewer-list':approvalListPage,import:importPage};
-    document.title=importPortal?(ui.importSource===3?'销售':'经销商')+'样品申请':audit?'样品申请':(side==='admin'?'管理后台':'C 端')+' · '+(ui.org==='borchers'?'Borchers':'Westex')+' 样品服务';
+    document.title=importPortal?(ui.importSource===3?'销售':'经销商')+'样品申请':audit?'样品申请':(side==='admin'?'管理后台':'C 端')+' · '+(ui.org==='borchers'?'Borchers':'Westex')+' 样品申请';
     $('#app').innerHTML=importPortal?importPortalPage():side==='admin'?adminShell((adminPages[key]||applicationList)(),key):clientShell((clientPages[key]||catalogPage)(),key);
     $('#app').scrollTop=scroll;
     if(importPortal&&!ui.importSession&&!focusId)$('#import-login [name="code"]').focus();
