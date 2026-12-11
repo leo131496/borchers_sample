@@ -89,7 +89,7 @@
   const brand=()=>`<a class="brand" href="#/${route()[0] === 'admin'?'admin/applications':'client/catalog'}"><span class="brand-mark">b</span><span><strong>${ui.org==='borchers'?'borchers':'Westex'}</strong><small>${route()[0] === 'admin'?'样品管理工作台':'样品申请'}</small></span></a>`;
   function bottle(p,large=false) {
     if(p.org==='westex') return `<div class="fabric ${p.tone}"><i></i><i></i><span>${esc(p.name)}</span></div>`;
-    return `<div class="bottle ${p.tone} ${large?'large':''}" aria-hidden="true"><div class="cap"></div><div class="bottle-neck"></div><div class="bottle-body"><div class="bottle-label"><b>borchers</b><span>${esc(p.name)}</span><small>Sample · 100 g</small><i></i></div><div class="liquid"></div></div></div>`;
+    return `<div class="bottle ${p.tone} ${large?'large':''}" aria-hidden="true"><div class="cap"></div><div class="bottle-neck"></div><div class="bottle-body"><div class="bottle-label"><b>borchers</b><span>${esc(p.name)}</span><small>Sample · ${esc(p.spec)}</small><i></i></div><div class="liquid"></div></div></div>`;
   }
   function toolbar(){return `<div class="client-business"><label>业务线 <select id="org-select">${options([{value:'borchers',label:'Borchers'},{value:'westex',label:'Westex'}],ui.org)}</select></label></div>`;}
 
@@ -142,11 +142,24 @@
     const names=M.reviewers(state,a).map(r=>person(r.staffId).name);
     return names.length ? '待 '+[...new Set(names)].join(' / ')+' 处理' : '未匹配到审核人';
   }
+  function showAdminReview(pass){
+    const records=[...ui.selected].map(id=>M.get(state.applications,id)).filter(Boolean);
+    const rows=records.map(a=>{
+      const grams=M.applicationWeightGrams(state,a),p=product(a.sampleId),rules=M.rulesFor(state,a);
+      let target='直接进入待发货',followup=false;
+      if(!pass)target='审核拒绝，流程结束';
+      else try{followup=M.needsABAfterAdmin(state,a);if(followup)target=M.hasSpark(a.spark)?'转 A 审核':'转 B 审核 → A 终审';}catch(error){target=error.message;}
+      const ruleLabel=r=>`${person(r.staffId).name} · A：${person(r.A).name}${M.hasSpark(a.spark)?'':' / B：'+person(r.B).name}`;
+      const choice=followup?(rules.length===1?esc(ruleLabel(rules[0])):rules.length?`<select data-admin-rule="${a.id}" aria-label="申请 ${a.id} 审批规则">${options(rules.map(r=>({value:r.id,label:ruleLabel(r)})),'','请选择审批规则')}</select>`:'请先配置审批规则'):'—';
+      return `<tr data-admin-preview="${a.id}"><td>${number(a)}<br>${esc(a.member_name)}</td><td>${esc(M.SOURCES[a.source])}</td><td>${esc(p.name)}<br>${esc(p.spec)}</td><td>${a.qty} 份${a.org==='borchers'?`<br>${grams===null?'重量无法计算':grams/1000+' 公斤'}`:''}</td><td>${esc(a.spark||'未填写')}</td><td>${esc(target)}</td><td>${choice}</td></tr>`;
+    });
+    openModal(pass?'后台审核通过':'后台审核拒绝',`<p>已选择 ${records.length} 条待初审申请。</p><div class="notice">${pass?'销售／经销商每条申请按“份数 × 样品单份重量”计算：达到 1 公斤（含），有 Spark No. 转 A，无编号转 B 后再由 A 终审；不足 1 公斤直接进入待发货。':'拒绝后申请流程结束，不会生成发货记录。'}</div><div class="admin-review-preview">${table(['申请','来源','样品 / 单份规格','申请数量 / 重量','Spark No.','本次处理结果','审批规则'],rows)}</div>`,button('取消','close')+button('确认'+(pass?'通过':'拒绝'),'admin-submit',`data-pass="${pass}"`,'primary'),true);
+  }
   function progress(a) {
     if(a.adminReviewed)return `<div class="approval-track"><span class="done">${icon('check')}提交申请</span><i></i><span class="${a.status===3?'rejected':'done'}">${icon(a.status===3?'close':'check')}后台${a.status===3?'拒绝':'通过'}</span>${a.status===2?'<i></i><span>安排发货</span>':''}</div>`;
     if(a.org==='westex')return `<div class="approval-track"><span class="done">${icon('check')}提交申请</span><i></i><span class="done">${icon('check')}自动通过</span><i></i><span>安排发货</span></div>`;
     const path=a.path || (M.hasSpark(a.spark)?'A':'BA');
-    const steps=[['提交',0],['R 初审',1],...(path==='BA'?[['B 审核',7]]:[]),['A 终审',path==='BA'?8:6],['待发货',2]];
+    const steps=[['提交',0],[a.adminInitialReview?'后台初审':'R 初审',1],...(path==='BA'?[['B 审核',7]]:[]),['A 终审',path==='BA'?8:6],['待发货',2]];
     let index=steps.findIndex(s=>s[1]===a.status);
     if(a.status===3) index=steps.findIndex(s=>s[0].startsWith((a.events.findLast?a.events.findLast(e=>e.label.includes('拒绝')):a.events.filter(e=>e.label.includes('拒绝')).slice(-1)[0])?.label[0]||'R'));
     return `<div class="approval-track">${steps.map(([label,_],i)=>`${i?'<i></i>':''}<span class="${i<index?'done':i===index?(a.status===3?'rejected':'current'):''}">${i<index?icon('check'):`<b>${i+1}</b>`}${label}</span>`).join('')}</div>`;
@@ -314,7 +327,7 @@
     sheet.J1.c=[{a:'填写说明',t:'选填，最多 500 字。备注会随每条样品申请保存。'}];
     sheet.O1.c=[{a:'填写说明',t:'选填；仅支持大写 OP- 开头，后接 9 位数字。例如 OP-123456789。请勿输入前后空格。'}];
     XLSX.utils.book_append_sheet(book,sheet,'样品申请导入模板');
-    const notes=XLSX.utils.aoa_to_sheet([['填写项','说明'],['备注','选填，位于申请数量后，最多 500 字。'],['Spark No.','选填；仅支持大写 OP- 开头，后接 9 位数字。例如 OP-123456789。请勿输入前后空格。'],['申请数量','填写大于 0 的数量。'],['项目来源',data(state.sources).filter(s=>s.enabled).map(s=>s.name).join('、')],['模板使用','在第一个工作表填写数据，保留表头；每行一条样品申请。说明表不参与导入。'],['身份与企业','填写有效员工、经销商代码及已登记企业；登录身份决定记录所属的申请列表。']]);
+    const notes=XLSX.utils.aoa_to_sheet([['填写项','说明'],['备注','选填，位于申请数量后，最多 500 字。'],['Spark No.','选填；仅支持大写 OP- 开头，后接 9 位数字。例如 OP-123456789。请勿输入前后空格。'],['申请数量','按份填写大于 0 的数量。总重量 = 份数 × 样品管理中的单份重量，不同样品分别计算。'],['项目来源',data(state.sources).filter(s=>s.enabled).map(s=>s.name).join('、')],['后台审核','销售／经销商每条申请达到 1 公斤（含），后台初审通过后有 Spark No. 转 A，无编号转 B 后再转 A；不足 1 公斤直接进入待发货。'],['模板使用','在第一个工作表填写数据，保留表头；每行一条样品申请。说明表不参与导入。'],['身份与企业','填写有效员工、经销商代码及已登记企业；登录身份决定记录所属的申请列表。']]);
     notes['!cols']=[{wch:18},{wch:95}];XLSX.utils.book_append_sheet(book,notes,'填写说明');
     XLSX.writeFile(book,(ui.importSource===3?'销售':'经销商')+'样品申请导入模板.xlsx');
   }
@@ -363,7 +376,7 @@
     let title='',body='';
     const staffOptions=state.staff.map(s=>({value:s.id,label:s.name+' · '+s.code}));
     if(kind==='category'){title=id?'编辑类别':'新增类别';body=field('分类名称','name',item.name,'required maxlength="50"');}
-    if(kind==='product') {title=id?'编辑样品':'新建样品';body=selectField('样品类别','category',data(state.categories).map(c=>c.name),item.category)+field('样品名称','name',item.name,'required maxlength="60"')+field('默认规格','spec',item.spec||'100 g / 瓶','required');}
+    if(kind==='product') {title=id?'编辑样品':'新建样品';body=selectField('样品类别','category',data(state.categories).map(c=>c.name),item.category)+field('样品名称','name',item.name,'required maxlength="60"')+field('默认规格','spec',item.spec||(ui.org==='borchers'?'100 g / 瓶':'1 m / 份'),'required')+(ui.org==='borchers'?'<p class="muted wide">填写每份重量，如 100 g / 瓶、1 kg / 份；审核按此规格计算申请总重量。</p>':'');}
     if(kind==='stock') {title=id?'编辑库存信息':'添加库存';body=selectField('样品','sampleId',data(state.products).map(p=>({value:p.id,label:p.name})),item.sampleId)+selectField('仓库','warehouseId',data(state.warehouses).map(w=>({value:w.id,label:w.name})),item.warehouseId)+field('总库存','total',item.total||1,'required min="1" max="99999"','number')+'<p class="muted">已发 '+(item.sent||0)+'；剩余 = 总库存 − 已发数量。</p>'+(ui.org==='borchers'?field('库位','location',item.location||'A-01','required'):'')+field('预警值','threshold',item.threshold??20,'required min="0"','number');}
     if(kind==='rule') {title='添加管理员';body=selectField('员工（初审管理员）','staffId',staffOptions,1)+selectField('最终审批人 A','A',staffOptions,2)+selectField('审批人 B','B',staffOptions,3)+'<div class="notice">无 Spark No. 的申请经 B 通过后，仍需 A 终审。</div>';}
     if(kind==='dealer') {title=id?'编辑经销商':'添加经销商';body=field('经销商名称','name',item.name,'required')+field('经销商代码','code',item.code,'required')+field('负责人手机号','mobile',item.mobile,'required pattern="1[0-9]{10}"','tel')+selectField('负责销售','staff_code',state.staff.map(s=>({value:s.code,label:s.name+' · '+s.code})),item.staff_code);}
@@ -376,7 +389,7 @@
     const original=M.get(state[listName],id),item={...original,...values};
     Object.keys(item).forEach(k=>{if(typeof item[k]==='string')item[k]=item[k].trim();});
     if(kind==='category'){if(!item.name||data(state.categories).some(c=>c.name===item.name&&c.id!==original?.id))throw new Error('类别名称为空或已存在');}
-    if(kind==='product'){if(data(state.products).some(p=>p.name===item.name&&p.id!==original?.id))throw new Error('样品名称已存在');item.tone=original?.tone||'sage';item.description=original?.description||'用于应用测试的演示样品。';}
+    if(kind==='product'){if(ui.org==='borchers'&&M.sampleWeightGrams(item)===null)throw new Error('请填写单份重量规格，如 100 g / 瓶或 1 kg / 份');if(data(state.products).some(p=>p.name===item.name&&p.id!==original?.id))throw new Error('样品名称已存在');item.tone=original?.tone||'sage';item.description=original?.description||'用于应用测试的演示样品。';}
     if(kind==='source'){if(data(state.sources).some(s=>s.name===item.name&&s.id!==original?.id))throw new Error('项目来源已存在');item.enabled=values.enabled==null?(original?.enabled??true):values.enabled==='true';item.created=original?.created||new Date().toISOString();item.createdBy=original?.createdBy||'演示管理员';item.updated=new Date().toISOString();item.updatedBy='演示管理员';}
     if(kind==='dealer'&&data(state.dealers).some(d=>d.code===item.code&&d.id!==original?.id))throw new Error('经销商代码已存在');
     if(kind==='stock'){
@@ -444,12 +457,12 @@
       if(kind==='delivery')csvDownload('Westex样品发货.xlsx',[['申请提交时间','样品分类','样品名称','客户姓名','公司名称','申请数量','备注','已发数量','发货状态','省','市','详情地址','客户电话','面料颜色'],...filteredDeliveries().map(d=>{const a=M.get(state.applications,d.applyId);return [fullDate(a.created),product(a.sampleId).category,product(a.sampleId).name,a.member_name,a.company,a.qty,a.remark||'',d.sent,d.sent===a.qty?'全部发货':d.sent?'部分发货':'待发货',d.address.province,d.address.city,d.address.address,a.member_mobile,a.fabric_color];})]);return toast('已导出当前筛选结果（全部页）');
     }
     if(kind==='applications')csvDownload('样品申请.xlsx',[['申请时间','审核状态','申请通过时间','客户姓名','公司名称','样品类别','样品名称','申请数量','备注','员工代码','经销商代码','经销商公司名称','样品申请人名称','项目来源','Spark No','来源','省份','市','详细地址'],...filteredApplications().map(a=>[fullDate(a.created),statusText(a.status),a.approvedAt?fullDate(a.approvedAt):'',a.member_name,a.company,product(a.sampleId).category,product(a.sampleId).name,a.qty,a.remark||'',a.staff_code,a.dealer_code,dealerName(a),a.apply_user_name,a.project_source,a.spark,a.source===1?'用户填写':M.SOURCES[a.source],a.province,a.city,a.address])]);
-    if(kind==='delivery')csvDownload('样品发货.xlsx',[['申请提交时间','样品分类','样品名称','申请kg','员工代码','经销商代码','经销商公司名称','样品申请人名称','项目来源','客户姓名','公司名称','发货状态','发货单号','省','市','详情地址','客户电话','Spark No','申请数量','备注','已发数量','发货kg'],...filteredDeliveries().map(d=>{const a=M.get(state.applications,d.applyId),addr=d.address;return [fullDate(a.created),product(a.sampleId).category,product(a.sampleId).name,a.org==='borchers'?a.qty/10:'',a.staff_code,a.dealer_code,dealerName(a),a.apply_user_name,a.project_source,a.member_name,a.company,d.sent===a.qty?'全部发货':d.sent?'部分发货':'待发货',d.logs.map(l=>l.tracking).join(' / '),addr.province,addr.city,addr.address,a.member_mobile,a.spark,a.qty,a.remark||'',d.sent,a.org==='borchers'?d.sent/10:''];})]);
+    if(kind==='delivery')csvDownload('样品发货.xlsx',[['申请提交时间','样品分类','样品名称','申请kg','员工代码','经销商代码','经销商公司名称','样品申请人名称','项目来源','客户姓名','公司名称','发货状态','发货单号','省','市','详情地址','客户电话','Spark No','申请数量','备注','已发数量','发货kg'],...filteredDeliveries().map(d=>{const a=M.get(state.applications,d.applyId),addr=d.address;return [fullDate(a.created),product(a.sampleId).category,product(a.sampleId).name,a.org==='borchers'&&M.applicationWeightGrams(state,a)!==null?M.applicationWeightGrams(state,a)/1000:'',a.staff_code,a.dealer_code,dealerName(a),a.apply_user_name,a.project_source,a.member_name,a.company,d.sent===a.qty?'全部发货':d.sent?'部分发货':'待发货',d.logs.map(l=>l.tracking).join(' / '),addr.province,addr.city,addr.address,a.member_mobile,a.spark,a.qty,a.remark||'',d.sent,a.org==='borchers'&&M.sampleWeightGrams(product(a.sampleId))!==null?d.sent*M.sampleWeightGrams(product(a.sampleId))/1000:''];})]);
     toast('已导出当前筛选结果（全部页）');
   }
 
   function guide() {
-    openModal('演示说明',`<div class="guide-content"><p>本 Demo 使用虚构样品与人员，数据保存在当前浏览器。多个标签页可同步查看同一条申请。</p><ol><li><b>C 端申请：</b>在样品目录选择样品，填写收货信息及可选的 Spark No.。</li><li><b>手机审核：</b>切换 R 王琳、B 刘涛、A 陈敏，体验逐级审核。</li><li><b>后台发货：</b>审核完成后进入发货管理，可分批发货并扣减对应库存。</li><li><b>后台直审：</b>待初审记录可以从后台直接通过，不再经过 A/B。</li></ol><div class="notice">申请使用 Excel 导入，后台数据使用 CSV 导入；身份登录、企业和地区校验使用本地演示数据。微信、邮件、短信及物流服务未接入。</div><p class="muted">界面重新组织了代码中的功能。申请记录页与时间线用于直观演示；权限按所选身份模拟，不能用于生产环境。</p></div>`,button('开始体验','close','','primary'));
+    openModal('演示说明',`<div class="guide-content"><p>本 Demo 使用虚构样品与人员，数据保存在当前浏览器。多个标签页可同步查看同一条申请。</p><ol><li><b>C 端申请：</b>在样品目录选择样品，填写收货信息及可选的 Spark No.。</li><li><b>手机审核：</b>切换 R 王琳、B 刘涛、A 陈敏，体验逐级审核。</li><li><b>后台发货：</b>审核完成后进入发货管理，可分批发货并扣减对应库存。</li><li><b>后台直审：</b>销售／经销商申请按份数和样品规格计算重量；达到 1 公斤时，后台初审后有编号转 A，无编号转 B→A，其他待初审记录直接通过。</li></ol><div class="notice">申请使用 Excel 导入，后台数据使用 CSV 导入；身份登录、企业和地区校验使用本地演示数据。微信、邮件、短信及物流服务未接入。</div><p class="muted">界面重新组织了代码中的功能。申请记录页与时间线用于直观演示；权限按所选身份模拟，不能用于生产环境。</p></div>`,button('开始体验','close','','primary'));
   }
   document.addEventListener('click', e => {
     if(e.target.closest('.portal-sidebar a'))document.body.classList.remove('admin-menu-open');
@@ -488,8 +501,8 @@
         return go(reviewLink(id,who));
       }
       if(a==='review-confirm'){target.disabled=true;M.review(state,id,actor(),target.dataset.pass==='true');save();render();return toast(target.dataset.pass==='true'?'审核已通过':'审核已拒绝');}
-      if(a==='admin-confirm')return openModal(target.dataset.pass==='true'?'后台审核通过':'后台审核拒绝',`<p>已选择 ${ui.selected.size} 条待初审申请。</p><div class="notice ${target.dataset.pass==='true'?'warning':''}">${target.dataset.pass==='true'?'后台通过后直接进入待发货，不经过 A/B。此行为与原代码一致。':'拒绝后申请流程结束，不会生成发货记录。'}</div>`,button('取消','close')+button('确认'+(target.dataset.pass==='true'?'通过':'拒绝'),'admin-submit',`data-pass="${target.dataset.pass}"`,'primary'));
-      if(a==='admin-submit'){M.adminReview(state,[...ui.selected],target.dataset.pass==='true');ui.selected.clear();save();closeModal();render();return toast('批量审核已完成');}
+      if(a==='admin-confirm')return showAdminReview(target.dataset.pass==='true');
+      if(a==='admin-submit'){const rules=Object.fromEntries([...document.querySelectorAll('[data-admin-rule]')].map(el=>[el.dataset.adminRule,el.value]));const records=M.adminReview(state,[...ui.selected],target.dataset.pass==='true',rules),forwarded=records.filter(a=>[6,7].includes(a.status)).length;ui.selected.clear();save();closeModal();render();return toast(forwarded?`已处理 ${records.length} 条，其中 ${forwarded} 条转入 A/B 审核`:'批量审核已完成');}
       if(a==='edit-application')return showEditApplication(id,target.dataset.admin==='true');
       if(a==='entity')return showEntity(target.dataset.kind,id);
       if(a==='delete-confirm')return openModal('确认删除','<p>删除后，该配置将从本地演示数据中移除。</p>',button('取消','close')+button('确认删除','delete-submit',`data-kind="${target.dataset.kind}" data-id="${id}"`,'primary'));

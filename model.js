@@ -12,6 +12,24 @@
   const SPARK_ERROR = '请输入 OP-＋9 位数字';
   const validSpark = value => value == null || value === '' || typeof value === 'string' && value.length === 12 && /^OP-[0-9]{9}$/.test(value);
   const validateSpark = value => check(validSpark(value), SPARK_ERROR);
+  function sampleWeightGrams(product) {
+    const match=String(product?.spec||'').normalize('NFKC').trim().match(/^(\d+(?:\.\d+)?)\s*(kg|g|千克|公斤|克)(?:\s*\/\s*(?:份|瓶|包|袋|桶|罐|盒|支|件))?$/i);
+    if(!match)return null;
+    const grams=Number(match[1])*(/^(kg|千克|公斤)$/i.test(match[2])?1000:1);
+    return Number.isFinite(grams)&&grams>0?grams:null;
+  }
+  function applicationWeightGrams(state,a) {
+    const product=get(state.products,a.sampleId),grams=sampleWeightGrams(product),qty=Number(a.qty);
+    if(!product||product.org!==a.org||grams===null||!Number.isFinite(qty)||qty<=0)return null;
+    const total=grams*qty;
+    return Number.isFinite(total)?total:null;
+  }
+  function needsABAfterAdmin(state,a) {
+    if(a.org!=='borchers'||![2,3].includes(Number(a.source)))return false;
+    const grams=applicationWeightGrams(state,a);
+    check(grams!==null,`申请 ${a.id} 无法计算重量，请在样品管理中填写有效的单份规格（如 100 g / 瓶、1 kg / 份）`);
+    return grams>=1000;
+  }
   const normalizeRemark = value => {const text=String(value??'').trim();check(text.length<=500,'备注最多填写 500 字');return text;};
   const get = (list, id) => list.find(item => String(item.id) === String(id));
   const nextId = (state) => ++state.sequence;
@@ -69,6 +87,7 @@
     return roleNotifications(state,actor,org).find(n=>String(n.applyId)===String(id)&&String(n.ruleId)===String(actor.ruleId));
   }
   function previousReviewer(state,a) {
+    if(a.adminInitialReview&&[6,7].includes(a.status))return '后台管理员';
     const rule=get(state.rules,a.ruleId);
     if(!rule)return '';
     const id=({2:rule.A,6:rule.staffId,7:rule.staffId,8:rule.B})[a.status];
@@ -93,7 +112,7 @@
         const initial={...a,status:1};notify(state,initial);
         if(a.status!==1){
           const initialNotice=state.notifications.filter(n=>n.applyId===a.id);
-          initialNotice.forEach(n=>{n.is_checked=a.adminReviewed?4:r&&n.ruleId===r.id?2:3;});
+          initialNotice.forEach(n=>{n.is_checked=a.adminReviewed||a.adminInitialReview?4:r&&n.ruleId===r.id?2:3;});
           if(!a.adminReviewed&&r){
             const stages=a.path==='BA'?[7,8]:[6];
             stages.forEach(stageId=>{
@@ -183,19 +202,37 @@
     else notify(state,a);
     return a;
   }
-  function adminReview(state, ids, pass) {
+  function adminReview(state, ids, pass, ruleSelections={}) {
     check(ids.length, '请先选择申请');
     check(new Set(ids.map(String)).size===ids.length,'不能重复选择同一申请');
     const applications = ids.map(id => get(state.applications, id));
     check(applications.every(a => a && a.status === 1), '后台仅支持审核待初审申请；A/B 阶段请从手机审核入口处理');
-    if(pass)applications.filter(a=>a.org==='borchers').forEach(a=>validateSpark(a.spark));
-    applications.forEach(a => {
-      settleNotifications(state,a,null,true);
-      a.status = pass ? 2 : 3;
-      a.adminReviewed = true;
-      event(a, pass ? '后台审核通过' : '后台审核拒绝', '后台管理员', pass ? '直接进入待发货' : '申请已结束');
-      if (pass) {a.approvedAt=stamp();createDelivery(state, a);}
+    const plans=applications.map(a=>{
+      if(!pass)return {a};
+      if(a.org==='borchers')validateSpark(a.spark);
+      if(a.org==='borchers'&&[2,3].includes(Number(a.source)))check(Number.isFinite(Number(a.qty))&&Number(a.qty)>0,'申请数量必须大于 0');
+      if(!needsABAfterAdmin(state,a))return {a};
+      const rules=rulesFor(state,a),selected=ruleSelections[a.id];
+      const rule=selected?rules.find(r=>String(r.id)===String(selected)):rules.length===1?rules[0]:null;
+      check(rule,`申请 ${a.id} 请先选择有效的审批规则`);
+      check(staff(state,rule.A)&&(hasSpark(a.spark)||staff(state,rule.B)),`申请 ${a.id} 的 A/B 审核人未配置完整`);
+      return {a,rule};
     });
+    plans.forEach(({a,rule}) => {
+      settleNotifications(state,a,null,true);
+      if(rule){
+        a.ruleId=rule.id;a.path=hasSpark(a.spark)?'A':'BA';a.status=hasSpark(a.spark)?6:7;
+        a.adminInitialReview=true;
+        event(a,'后台初审通过','后台管理员',`${a.qty} 份 × ${get(state.products,a.sampleId).spec}，共 ${applicationWeightGrams(state,a)/1000} 公斤；${STATUS[a.status]}`);
+        notify(state,a);
+      }else{
+        a.status = pass ? 2 : 3;
+        a.adminReviewed = true;
+        event(a, pass ? '后台审核通过' : '后台审核拒绝', '后台管理员', pass ? '直接进入待发货' : '申请已结束');
+        if (pass) {a.approvedAt=stamp();createDelivery(state, a);}
+      }
+    });
+    return applications;
   }
   function validateRegion(values) {
     check(REGIONS[values.province]?.includes(values.city), '省份与市区不匹配，请选择演示地区字典中的省市');
@@ -361,6 +398,7 @@
         }
         if(kind==='product'){
           check(draft.categories.some(c=>c.org===org&&c.name===v[0]),'样品类别不存在');check(v[1]&&v[2],'样品名称和规格不能为空');check(!draft.products.some(p=>p.org===org&&p.name===v[1]),'样品名称已存在');
+          if(org==='borchers')check(sampleWeightGrams({spec:v[2]})!==null,'请填写单份重量规格，如 100 g / 瓶或 1 kg / 份');
           draft.products.push({id:nextId(draft),org,category:v[0],name:v[1],spec:v[2],description:'用于应用测试的演示样品。',tone:'sage'});
         }
         if(kind==='dealer'){
@@ -429,7 +467,7 @@
     (s.notifications||[]).forEach(n=>{n.created=get(s.applications,n.applyId).created;});
     return migrate(s);
   }
-  const api={SPARK_ERROR,validSpark,validateSpark,previousReviewer,validatePendingImports,ENTITY_HEADERS,importEntities,setAllocationField,REGIONS,NOTICE_STATUS,migrate,notificationList,roleNotifications,reviewNotice,validateRegion,shipMany,editDeliveryAddress,stockValues,importIdentity,validateImports,editImport,importErrors,STATUS,SOURCES,CSV_HEADERS,IMPORT_HEADERS,seed,copy,get,staff,hasSpark,rulesFor,stage,reviewers,eligible,deliveryFor,westexRecipient,createApplications,review,adminReview,editApplication,ship,restock,parseCSV,importRows,nextId};
+  const api={SPARK_ERROR,validSpark,validateSpark,sampleWeightGrams,applicationWeightGrams,needsABAfterAdmin,previousReviewer,validatePendingImports,ENTITY_HEADERS,importEntities,setAllocationField,REGIONS,NOTICE_STATUS,migrate,notificationList,roleNotifications,reviewNotice,validateRegion,shipMany,editDeliveryAddress,stockValues,importIdentity,validateImports,editImport,importErrors,STATUS,SOURCES,CSV_HEADERS,IMPORT_HEADERS,seed,copy,get,staff,hasSpark,rulesFor,stage,reviewers,eligible,deliveryFor,westexRecipient,createApplications,review,adminReview,editApplication,ship,restock,parseCSV,importRows,nextId};
   if(typeof module !== 'undefined' && module.exports) module.exports=api;
   else root.SampleDemo=api;
 })(typeof window === 'undefined' ? globalThis : window);
