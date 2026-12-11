@@ -30,6 +30,14 @@
     check(grams!==null,`申请 ${a.id} 无法计算重量，请在样品管理中填写有效的单份规格（如 100 g / 瓶、1 kg / 份）`);
     return grams>=1000;
   }
+  const REMARK_WEIGHT_GRAMS = 200;
+  function importRemarkError(state,a) {
+    if(a.org!=='borchers'||![2,3].includes(Number(a.source)))return '';
+    const grams=applicationWeightGrams(state,a);
+    if(grams===null)return '无法计算申请重量，请检查样品单份重量及申请数量';
+    return grams>=REMARK_WEIGHT_GRAMS&&!String(a.remark??'').trim()
+      ? `申请总重量 ${Number(grams.toPrecision(12))}g，达到 200g，必须补录备注后才能提交` : '';
+  }
   const normalizeRemark = value => {const text=String(value??'').trim();check(text.length<=500,'备注最多填写 500 字');return text;};
   const get = (list, id) => list.find(item => String(item.id) === String(id));
   const nextId = (state) => ++state.sequence;
@@ -249,6 +257,7 @@
     validateFields(state,a.org,updated);validateRegion(updated);
     check(p&&p.org===a.org,'所选样品不存在');
     check(Number.isInteger(updated.qty)&&updated.qty>0,'申请数量必须为正整数');
+    const remarkError=importRemarkError(state,updated);check(!remarkError,remarkError);
     Object.assign(a,update);
     if(actor!=='admin'){
       // edit() updates notice flags using the application's saved rule_id, without advancing its stage.
@@ -320,6 +329,7 @@
   }
   const CSV_HEADERS = ['员工代码','经销商代码','样品申请人名称','项目来源','客户姓名','公司名称','样品分类','样品名称','申请数量','省份','市区','地址','手机号','sparkNo'];
   const IMPORT_HEADERS = [...CSV_HEADERS.slice(0,9),'备注',...CSV_HEADERS.slice(9)];
+  const IMPORT_CALC_HEADERS = ['单份重量(g，自动计算)','申请总重量(g，自动计算)','备注检查(自动提示)'];
   const HEADER_ALIASES={'样品申请人姓名':'样品申请人名称','样品类别':'样品分类','市/区':'市区','详细地址':'地址','Spark No.':'sparkNo','Spark No':'sparkNo','SparkNO':'sparkNo'};
   function importIdentity(state,source,code,mobile) {
     source=Number(source);check([2,3].includes(source),'请选择销售或经销商身份');
@@ -340,6 +350,7 @@
     const p=state.products.find(p=>p.org===a.org&&p.name===a.sampleName&&p.category===a.category);
     if(!p){errors.sampleName='样品名称或类别不存在';errors.category='样品名称或类别不存在';}
     if(!Number.isFinite(Number(a.qty))||Number(a.qty)<=0)errors.qty='申请数量必须大于 0';
+    if(p&&!errors.qty){const error=importRemarkError(state,{...a,sampleId:p.id});if(error)errors[sampleWeightGrams(p)===null?'sampleName':'remark']=error;}
     if(String(a.remark||'').length>500)errors.remark='备注最多填写 500 字';
     return {errors,sampleId:p?.id||0};
   }
@@ -347,11 +358,13 @@
     check(org==='borchers','批量导入用于 Borchers');check(rows.length>1,'文件没有申请数据');
     const headers=rows[0].map(v=>{const h=String(v||'').trim();return HEADER_ALIASES[h]||h;});
     while(headers.length&&!headers[headers.length-1])headers.pop();
+    if(headers.length===18&&IMPORT_CALC_HEADERS.every((h,i)=>headers[i+15]===h))headers.splice(15);
     const remarkIndex=headers.indexOf('备注'),baseHeaders=headers.filter(h=>h!=='备注');
     check((headers.length===14&&remarkIndex===-1||headers.length===15&&[9,14].includes(remarkIndex))&&CSV_HEADERS.every((h,i)=>baseHeaders[i]===h),'表头不匹配，请使用下载的模板');
-    check(rows.length<=201,'单次演示最多导入 200 条');check(identity&&identity.source===Number(source),'请先登录对应导入身份');
+    const inputRows=rows.slice(1).filter(row=>row.slice(0,headers.length).some(v=>String(v??'').trim()));
+    check(inputRows.length,'文件没有申请数据');check(inputRows.length<=200,'单次演示最多导入 200 条');check(identity&&identity.source===Number(source),'请先登录对应导入身份');
     importIdentity(state,source,identity.code,identity.mobile);
-    return rows.slice(1).filter(row=>row.some(v=>String(v).trim())).map(row=>{
+    return inputRows.map(row=>{
       const [staff_code,dealer_code,apply_user_name,project_source,member_name,company,category,sampleName,qty,province,city,address,member_mobile,spark]=CSV_HEADERS.map(h=>h==='sparkNo'?String(row[headers.indexOf(h)]??''):String(row[headers.indexOf(h)]??'').trim());
       const remark=remarkIndex===-1?'':String(row[remarkIndex]??'').trim();
       const a={id:nextId(state),org,source:Number(source),owner:'import:'+source+':'+identity.code,importIdentity:identity.code,staff_code,dealer_code,apply_user_name,project_source,member_name,company,category,sampleName,qty:Number(qty)||0,remark,province,city,address,member_mobile,spark,sampleId:0,status:4,checkStatus:-1,ruleId:0,path:'',created:stamp(),events:[],errors:[],fieldErrors:{}};
@@ -378,6 +391,7 @@
     const p=get(state.products,values.sampleId);check(p&&p.org===a.org,'请选择样品');
     validateSpark('spark' in values?values.spark:a.spark);
     normalizeRemark('remark' in values?values.remark:a.remark);
+    const remarkError=importRemarkError(state,{...a,...values,sampleId:p.id});check(!remarkError,remarkError);
     const keys=['staff_code','dealer_code','apply_user_name','project_source','member_name','company','qty','remark','province','city','address','member_mobile','spark'];
     keys.forEach(k=>{if(k in values)a[k]=k==='qty'?Number(values[k]):String(values[k]).trim();});
     a.sampleName=p.name;a.category=p.category;a.sampleId=p.id;a.status=4;a.checkStatus=-1;a.errors=[];a.fieldErrors={};
@@ -467,7 +481,7 @@
     (s.notifications||[]).forEach(n=>{n.created=get(s.applications,n.applyId).created;});
     return migrate(s);
   }
-  const api={SPARK_ERROR,validSpark,validateSpark,sampleWeightGrams,applicationWeightGrams,needsABAfterAdmin,previousReviewer,validatePendingImports,ENTITY_HEADERS,importEntities,setAllocationField,REGIONS,NOTICE_STATUS,migrate,notificationList,roleNotifications,reviewNotice,validateRegion,shipMany,editDeliveryAddress,stockValues,importIdentity,validateImports,editImport,importErrors,STATUS,SOURCES,CSV_HEADERS,IMPORT_HEADERS,seed,copy,get,staff,hasSpark,rulesFor,stage,reviewers,eligible,deliveryFor,westexRecipient,createApplications,review,adminReview,editApplication,ship,restock,parseCSV,importRows,nextId};
+  const api={REMARK_WEIGHT_GRAMS,importRemarkError,IMPORT_CALC_HEADERS,SPARK_ERROR,validSpark,validateSpark,sampleWeightGrams,applicationWeightGrams,needsABAfterAdmin,previousReviewer,validatePendingImports,ENTITY_HEADERS,importEntities,setAllocationField,REGIONS,NOTICE_STATUS,migrate,notificationList,roleNotifications,reviewNotice,validateRegion,shipMany,editDeliveryAddress,stockValues,importIdentity,validateImports,editImport,importErrors,STATUS,SOURCES,CSV_HEADERS,IMPORT_HEADERS,seed,copy,get,staff,hasSpark,rulesFor,stage,reviewers,eligible,deliveryFor,westexRecipient,createApplications,review,adminReview,editApplication,ship,restock,parseCSV,importRows,nextId};
   if(typeof module !== 'undefined' && module.exports) module.exports=api;
   else root.SampleDemo=api;
 })(typeof window === 'undefined' ? globalThis : window);

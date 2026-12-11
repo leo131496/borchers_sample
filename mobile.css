@@ -17,7 +17,7 @@ body.client-view{--red:#f56a27;--red-dark:#df591b;--red-light:#fff4ec;--ink:#303
 .client-view .checkout-summary{position:static;padding:22px 18px}.client-view .checkout-summary .full-width{max-width:none}
 .client-view .checkout-sample{display:grid;grid-template-columns:34px minmax(0,1fr) 76px;gap:12px}
 .client-view .checkout-sample>.sample-icon{width:34px;height:42px}
-.client-view .checkout-sample>.field:last-child{grid-column:1/-1;width:100%}
+.client-view .checkout-sample>.spark-field,.client-view .checkout-sample>.remark-field,.client-view .checkout-sample>.field:last-child{grid-column:1/-1;width:100%}
 .client-view .checkout-sample>.field:has([type=number]){grid-column:auto;width:76px}
 .client-view .checkout-sample-name{min-width:0;overflow-wrap:anywhere}.client-view .checkout-sample-name small{font-size:12px}
 .client-view .form-actions{flex-wrap:wrap}.client-view .form-actions .button{white-space:normal}
@@ -102,3 +102,7 @@ body.client-view{height:100dvh;overflow:hidden;padding-top:72px}
 .approval-scope{font-size:12px;line-height:1.7;color:#667381;margin:10px 0 16px}.sales-identity:has(+.approval-scope){margin-bottom:0}.approval-record-heading{display:flex;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #ebeef5}.approval-record-heading strong{font-weight:500}.approval-record-heading>span{font-size:11px;color:#747b85}.client-view .audit-record .approval-record-heading{white-space:normal}
 @media(max-width:600px){#experience-nav{padding:0 12px;height:48px}#experience-nav a{padding:5px 13px;font-size:13px}body.client-view{padding-top:48px}.client-view #app{margin:0 auto;height:calc(100dvh - 48px);box-shadow:none}.client-view .modal-overlay{top:48px;height:calc(100dvh - 48px)}.client-view #toast{top:56px}}
 @media(max-width:360px){.client-view .audit-page{padding:16px 12px 24px}.client-view .spark-detail-row dd{margin-left:118px}.spark-label{gap:5px}.spark-format-hint{font-size:11px}.client-view .phone-page-header .audit-title{font-size:17px}.phone-page-header a{font-size:11px}}
+
+/* Import remarks follow the actual sample weight. */
+.remark-field [hidden]{display:none}.remark-rule{font-size:12px;line-height:1.6;color:#1667b0}.remark-rule.field-error{color:#b42318}
+.import-remark-notice{display:flex;align-items:flex-start;gap:8px;margin:0;padding:12px 18px;background:#eef6ff;color:#1767ac;font-size:13px;line-height:1.7}.import-remark-notice>svg{flex:0 0 16px;width:16px;height:16px;margin-top:3px}.import-panel .import-remark-notice{margin:12px 0;padding:10px}
