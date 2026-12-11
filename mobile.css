@@ -74,7 +74,7 @@ body.client-view{--red:#f56a27;--red-dark:#df591b;--red-light:#fff4ec;--ink:#303
 .multi-filter{border:1px solid #dce2e8;border-radius:5px;margin:0;padding:10px;min-width:0;max-height:170px;overflow:auto}
 .multi-filter legend{font-size:12px;color:#71808d;padding:0 4px}.multi-filter label{display:flex;gap:8px;align-items:center;font-size:12px;padding:3px 0}
 .spark-format-hint{display:inline-flex;align-items:flex-start;gap:4px;margin:0;font-size:12px;line-height:1.6;color:#1668dc;font-weight:500}
-.spark-format-hint .spark-info-icon{width:16px;height:16px;margin-top:3px;flex-shrink:0;stroke-width:2}.spark-format-hint>span{min-width:0}.spark-format-hint b{font-weight:600}.spark-example{white-space:nowrap}
+.spark-format-hint .spark-info-icon{width:16px;height:16px;margin-top:3px;flex-shrink:0;stroke-width:2}.spark-format-hint>span{min-width:0}.spark-format-hint b{font-weight:600;white-space:nowrap}.spark-example{white-space:nowrap}
 .client-view .audit-fields>.spark-detail-row{align-items:flex-start}.spark-field .spark-format-hint{margin-top:0}.spark-field .field-error{font-size:12px;line-height:1.6}
 .spark-field [hidden]{display:none}.spark-value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(max-width:360px){.client-view .audit-page{padding:18px 12px 28px}.client-view .audit-fields dt{flex-basis:110px}.client-view .audit-actions{gap:5px}.client-view .audit-actions .button{font-size:12px;padding:9px 7px}.client-view .product-card{grid-template-columns:86px minmax(0,1fr)}}
@@ -89,7 +89,7 @@ body.client-view{height:100dvh;overflow:hidden;padding-top:72px}
 .client-view #app::-webkit-scrollbar-thumb,.client-view .modal-content::-webkit-scrollbar-thumb{background:#aeb7c1;border:2px solid #eef0f3;border-radius:8px}
 .client-view .audit-page{min-height:0;padding:18px 18px 28px}.client-view .audit-fields>div{min-height:46px;padding:10px 0}
 .phone-page-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.client-view .phone-page-header .audit-title{margin:0;font-size:18px;text-align:left}.phone-page-header a{font-size:12px;color:#526170;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-.spark-label{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:inherit}.spark-label>.spark-format-hint{flex:0 1 auto}
+.spark-label{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;color:inherit}.spark-label>.spark-format-hint{flex:0 1 auto}.spark-field .spark-label{flex-wrap:nowrap;align-items:baseline}.spark-field .spark-name{white-space:nowrap}.spark-field .spark-format-hint{min-width:0;text-align:left}
 .client-view .audit-fields>.spark-detail-row{display:block}.client-view .spark-detail-row dt{width:100%}.client-view .spark-detail-row dd{margin-top:8px;margin-left:128px}.client-view .spark-detail-row .spark-label{flex-wrap:nowrap;gap:9px;white-space:nowrap}.client-view .spark-detail-row .spark-format-hint{white-space:normal}
 .client-view .audit-fields dd,.remark-cell{white-space:pre-wrap}.client-view .remark-field{grid-column:1/-1!important;width:100%!important}
 .field textarea{resize:vertical;min-height:84px;width:100%;border:1px solid #dbe0e6;border-radius:4px;padding:10px 12px;font:inherit;line-height:1.6;color:inherit;background:#fff}
